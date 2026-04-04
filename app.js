@@ -1,6 +1,6 @@
 const i18n = {
     en: {
-        export: "Export Data",
+        export: "Export",
         addStudentTitle: "Add New Student",
         studentName: "Student Name",
         selectGrade: "Select Grade",
@@ -19,9 +19,9 @@ const i18n = {
         colAbsents: "Absents",
         colActions: "Actions",
         upgradeTitle: "Academic Upgrade",
-        upgradeDesc: "Promote students to the next grade level. This will reset their absents to zero.",
+        upgradeDesc: "Promote all students to their next grade level automatically. Absents will be reset to zero.",
         backupBefore: "Download backup before upgrading",
-        executeUpgrade: "Execute Upgrade",
+        executeUpgrade: "Execute Automatic Upgrade",
         editStudentTitle: "Edit Student",
         cancelBtn: "Cancel",
         saveBtn: "Save Changes",
@@ -30,15 +30,19 @@ const i18n = {
         toastDeleted: "Student deleted",
         toastExportEmpty: "No data to export",
         toastExported: "Data exported successfully",
-        toastUpgradeSame: "Target grade must be different from current grade",
-        toastUpgradeEmpty: "No students found in ",
-        toastUpgraded: "Successfully upgraded students!",
+        toastUpgradeEmpty: "No students to upgrade",
+        toastUpgraded: "Successfully upgraded all students!",
         toastUpdated: "Student updated successfully",
         confirmDelete: "Are you sure you want to delete ",
-        confirmUpgrade: "Are you sure you want to upgrade students? This resets absents to 0."
+        confirmUpgrade: "Are you sure you want to auto-upgrade ALL students to their next grade? Absents will be reset.",
+        exportOptionsTitle: "Export Options",
+        exportDesc: "Select the format you want to download:",
+        exportExcel: "Excel Format (CSV)",
+        exportJson: "System Backup (JSON)",
+        exportTxt: "Text List (TXT)"
     },
     ar: {
-        export: "تصدير البيانات",
+        export: "تصدير",
         addStudentTitle: "إضافة طالب جديد",
         studentName: "اسم الطالب",
         selectGrade: "اختر المرحلة",
@@ -49,54 +53,64 @@ const i18n = {
         grade5: "الخامس الإعدادي",
         grade6: "السادس الإعدادي",
         graduated: "متخرج",
-        addBtn: "إضافة طالب",
+        addBtn: "إضافة",
         directoryTitle: "سجل الطلاب",
         allGrades: "جميع المراحل",
         colName: "الاسم",
         colGrade: "المرحلة",
         colAbsents: "الغيابات",
         colActions: "إجراءات",
-        upgradeTitle: "الترفيع الأكاديمي",
-        upgradeDesc: "ترفيع الطلاب للمرحلة التالية. سيتم تصفير الغيابات بشكل تلقائي.",
+        upgradeTitle: "الترفيع الأكاديمي الشامل",
+        upgradeDesc: "ترفيع جميع الطلاب المسجلين للمرحلة التالية بشكل تلقائي. سيتم تصفير الغيابات.",
         backupBefore: "تحميل نسخة احتياطية قبل الترفيع",
-        executeUpgrade: "تنفيذ الترفيع",
-        editStudentTitle: "تحديث بيانات الطالب",
+        executeUpgrade: "تنفيذ الترفيع التلقائي",
+        editStudentTitle: "تحديث بيانات",
         cancelBtn: "إلغاء",
-        saveBtn: "حفظ التغييرات",
+        saveBtn: "حفظ",
         noStudents: "لا يوجد طلاب حالياً",
         toastAdded: "تم إضافة الطالب بنجاح!",
         toastDeleted: "تم حذف الطالب",
         toastExportEmpty: "لا توجد بيانات ليتم تصديرها",
         toastExported: "تم تصدير البيانات بنجاح",
-        toastUpgradeSame: "المرحلة المستهدفة يجب أن تكون مختلفة",
-        toastUpgradeEmpty: "لا يوجد أي طلاب في مرحلة ",
-        toastUpgraded: "تم ترفيع الطلاب بنجاح!",
-        toastUpdated: "تم تحديث الطالب بنجاح",
+        toastUpgradeEmpty: "لا يوجد أي طلاب للترفيع",
+        toastUpgraded: "تم ترفيع جميع الطلاب بنجاح!",
+        toastUpdated: "تم التحديث بنجاح",
         confirmDelete: "هل أنت متأكد من حذف الطالب ",
-        confirmUpgrade: "هل أنت متأكد من ترفيع الطلاب؟ سيتم تصفير غياباتهم بالكامل."
+        confirmUpgrade: "هل أنت متأكد من ترفيع جميع الطلاب للمرحلة التالية تلقائيا؟ سيتم تصفير الغيابات.",
+        exportOptionsTitle: "خيارات التصدير",
+        exportDesc: "اختر الصيغة التي ترغب في تحميل البيانات بها:",
+        exportExcel: "ملف إكسل (CSV)",
+        exportJson: "نسخة احتياطية للنظام (JSON)",
+        exportTxt: "قائمة نصية (TXT)"
     }
 };
 
 document.addEventListener('DOMContentLoaded', () => {
-    // State
     let students = JSON.parse(localStorage.getItem('isdm_students')) || [];
     let currentLang = localStorage.getItem('isdm_lang') || 'en';
 
-    // DOM Elements
+    const upgradeMap = {
+        "1st Intermediate": "2nd Intermediate",
+        "2nd Intermediate": "3rd Intermediate",
+        "3rd Intermediate": "4th Preparatory",
+        "4th Preparatory": "5th Preparatory",
+        "5th Preparatory": "6th Preparatory",
+        "6th Preparatory": "Graduated",
+        "Graduated": "Graduated"
+    };
+
     const formAdd = document.getElementById('add-student-form');
     const inputName = document.getElementById('student-name');
     const inputGrade = document.getElementById('student-grade');
     const tbody = document.getElementById('students-tbody');
     const filterGrade = document.getElementById('filter-grade');
     
-    const btnExport = document.getElementById('btn-export-all');
+    const btnExportMain = document.getElementById('btn-export-all');
     const btnUpgrade = document.getElementById('btn-upgrade');
-    const upgradeFrom = document.getElementById('upgrade-from');
-    const upgradeTo = document.getElementById('upgrade-to');
     const checkboxBackup = document.getElementById('backup-before-upgrade');
     const btnLangToggle = document.getElementById('btn-lang-toggle');
     
-    // Modal Elements
+    // Edit Modal Elements
     const modalEdit = document.getElementById('modal-edit');
     const formEdit = document.getElementById('edit-student-form');
     const editId = document.getElementById('edit-id');
@@ -104,11 +118,17 @@ document.addEventListener('DOMContentLoaded', () => {
     const editGrade = document.getElementById('edit-grade');
     const editAbsents = document.getElementById('edit-absents');
     const btnCancelEdit = document.getElementById('btn-cancel-edit');
+    const btnCloseModal = document.getElementById('btn-close-modal');
+
+    // Export Modal Elements
+    const modalExport = document.getElementById('modal-export');
+    const btnCloseExport = document.getElementById('btn-close-export');
+    const btnExportCSV = document.getElementById('btn-export-csv');
+    const btnExportJSON = document.getElementById('btn-export-json');
+    const btnExportTXT = document.getElementById('btn-export-txt');
     
-    // Initialize
     updateLanguageUI();
 
-    // Event Listeners
     btnLangToggle.addEventListener('click', () => {
         currentLang = currentLang === 'en' ? 'ar' : 'en';
         localStorage.setItem('isdm_lang', currentLang);
@@ -169,43 +189,56 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // Export functionality
-    btnExport.addEventListener('click', () => {
+    // OPEN EXPORT MODAL
+    btnExportMain.addEventListener('click', () => {
         if (students.length === 0) {
             showToast(i18n[currentLang].toastExportEmpty, 'warning', 'ri-folder-open-line');
             return;
         }
-        exportDataToFile();
-        showToast(i18n[currentLang].toastExported, 'success', 'ri-download-cloud-line');
+        modalExport.classList.add('active');
     });
 
-    // Upgrade functionality
+    btnCloseExport.addEventListener('click', () => {
+        modalExport.classList.remove('active');
+    });
+
+    modalExport.addEventListener('click', (e) => {
+        if (e.target === modalExport) modalExport.classList.remove('active');
+    });
+
+    // EXPORT HANDLERS
+    btnExportJSON.addEventListener('click', () => {
+        exportDataToFile();
+        modalExport.classList.remove('active');
+    });
+
+    btnExportCSV.addEventListener('click', () => {
+        exportToCSV();
+        modalExport.classList.remove('active');
+    });
+
+    btnExportTXT.addEventListener('click', () => {
+        exportToTXT();
+        modalExport.classList.remove('active');
+    });
+
+    // AUTO UPGRADE LOGIC
     btnUpgrade.addEventListener('click', () => {
-        const fromGrade = upgradeFrom.value;
-        const toGrade = upgradeTo.value;
-
-        if (fromGrade === toGrade) {
-            showToast(i18n[currentLang].toastUpgradeSame, 'warning', 'ri-alert-line');
-            return;
-        }
-
-        const eligibleStudents = students.filter(s => s.grade === fromGrade);
+        const eligibleStudents = students.filter(s => s.grade !== "Graduated");
         
         if (eligibleStudents.length === 0) {
-            let tGrade = getTranslatedGrade(fromGrade);
-            showToast(`${i18n[currentLang].toastUpgradeEmpty} ${tGrade}`, 'info', 'ri-information-line');
+            showToast(i18n[currentLang].toastUpgradeEmpty, 'info', 'ri-information-line');
             return;
         }
 
         if (confirm(i18n[currentLang].confirmUpgrade)) {
             if (checkboxBackup.checked) {
-                exportDataToFile(`backup_before_upgrade_${fromGrade.replace(/\s+/g, '_')}.json`);
+                exportDataToFile(`isdm_backup_before_autoupgrade.json`);
             }
 
-            // Perform upgrade
             students = students.map(s => {
-                if (s.grade === fromGrade) {
-                    return { ...s, grade: toGrade, absents: 0 };
+                if (s.grade !== "Graduated" && upgradeMap[s.grade]) {
+                    return { ...s, grade: upgradeMap[s.grade], absents: 0 };
                 }
                 return s;
             });
@@ -216,7 +249,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
     
-    // Modal logic
     function openEditModal(student) {
         editId.value = student.id;
         editName.value = student.name;
@@ -231,11 +263,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     btnCancelEdit.addEventListener('click', closeEditModal);
+    btnCloseModal.addEventListener('click', closeEditModal);
 
     modalEdit.addEventListener('click', (e) => {
-        if (e.target === modalEdit) {
-            closeEditModal();
-        }
+        if (e.target === modalEdit) closeEditModal();
     });
 
     formEdit.addEventListener('submit', (e) => {
@@ -254,7 +285,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // Core functions
     function updateLanguageUI() {
         document.documentElement.lang = currentLang;
         document.documentElement.dir = currentLang === 'ar' ? 'rtl' : 'ltr';
@@ -262,12 +292,16 @@ document.addEventListener('DOMContentLoaded', () => {
         
         document.querySelectorAll('[data-i18n]').forEach(el => {
             const key = el.getAttribute('data-i18n');
-            if(i18n[currentLang][key]) el.innerText = i18n[currentLang][key];
+            if(i18n[currentLang] && i18n[currentLang][key]) {
+                el.innerText = i18n[currentLang][key];
+            }
         });
 
         document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
             const key = el.getAttribute('data-i18n-placeholder');
-            if(i18n[currentLang][key]) el.placeholder = i18n[currentLang][key];
+            if(i18n[currentLang] && i18n[currentLang][key]) {
+                el.placeholder = i18n[currentLang][key];
+            }
         });
         
         renderTable();
@@ -281,7 +315,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if(grade === "5th Preparatory") return i18n[currentLang].grade5;
         if(grade === "6th Preparatory") return i18n[currentLang].grade6;
         if(grade === "Graduated") return i18n[currentLang].graduated;
-        return grade; // fallback
+        return grade;
     }
 
     function renderTable() {
@@ -299,7 +333,6 @@ document.addEventListener('DOMContentLoaded', () => {
             const tr = document.createElement('tr');
             tr.dataset.id = student.id;
             
-            // Assign some dynamic badge colors
             let badgeClass = 'gray';
             if (student.grade.includes('Intermediate')) badgeClass = 'blue';
             if (student.grade.includes('Preparatory')) badgeClass = 'gold';
@@ -311,15 +344,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 <td><span class="badge ${badgeClass}">${translatedGrade}</span></td>
                 <td>
                     <div class="absents-control">
-                        <button class="btn-icon-small btn-sub-absent" title="Decrease Absents"><i class="ri-subtract-line"></i></button>
+                        <button class="btn-icon-small btn-sub-absent" title="Decrease"><i class="ri-subtract-line"></i></button>
                         <span class="absents-val">${student.absents}</span>
-                        <button class="btn-icon-small btn-add-absent" title="Increase Absents"><i class="ri-add-line"></i></button>
+                        <button class="btn-icon-small btn-add-absent" title="Increase"><i class="ri-add-line"></i></button>
                     </div>
                 </td>
                 <td>
                     <div style="display: flex; gap: 0.5rem;">
-                        <button class="btn-icon-small btn-edit" title="Edit Student"><i class="ri-pencil-line"></i></button>
-                        <button class="btn-icon-small btn-delete" style="color: var(--danger-color);" title="Delete Student"><i class="ri-delete-bin-line"></i></button>
+                        <button class="btn-icon-small btn-edit" title="Edit"><i class="ri-pencil-line"></i></button>
+                        <button class="btn-icon-small btn-delete" style="color: var(--danger-color);" title="Delete"><i class="ri-delete-bin-line"></i></button>
                     </div>
                 </td>
             `;
@@ -331,9 +364,7 @@ document.addEventListener('DOMContentLoaded', () => {
         localStorage.setItem('isdm_students', JSON.stringify(students));
     }
 
-    function exportDataToFile(filename = 'isdm_students_data.json') {
-        const dataStr = JSON.stringify(students, null, 2);
-        const blob = new Blob([dataStr], { type: 'application/json' });
+    function triggerDownload(blob, filename) {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
@@ -342,20 +373,46 @@ document.addEventListener('DOMContentLoaded', () => {
         a.click();
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
+        showToast(i18n[currentLang].toastExported, 'success', 'ri-download-cloud-line');
     }
 
-    function showToast(message, type = 'info', iconClass = 'ri-information-line') {
-        const container = document.getElementById('toast-container');
-        const toast = document.createElement('div');
-        toast.className = `toast ${type} showing`;
-        toast.innerHTML = `<i class="${iconClass}"></i> <span>${message}</span>`;
+    // Export formats
+    function exportDataToFile(filename = 'isdm_students_backup.json') {
+        const dataStr = JSON.stringify(students, null, 2);
+        const blob = new Blob([dataStr], { type: 'application/json' });
+        triggerDownload(blob, filename);
+    }
+
+    function exportToCSV(filename = 'isdm_students_data.csv') {
+        // \uFEFF is a BOM to ensure correctly displaying UTF-8 Arabic characters in Excel
+        let csvContent = "\uFEFF"; 
+        csvContent += currentLang === 'ar' ? "المعرف,الاسم,المرحلة,الغيابات,تاريخ الإضافة\n" : "ID,Name,Grade,Absents,Date Added\n";
         
-        container.appendChild(toast);
+        students.forEach(s => {
+            const tg = getTranslatedGrade(s.grade);
+            let row = `"${s.id}","${s.name}","${tg}","${s.absents}","${s.dateAdded}"`;
+            csvContent += row + "\n";
+        });
         
-        setTimeout(() => {
-            toast.classList.remove('showing');
-            toast.classList.add('hiding');
-            toast.addEventListener('animationend', () => toast.remove());
-        }, 3000);
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        triggerDownload(blob, filename);
+    }
+
+    function exportToTXT(filename = 'isdm_students_data.txt') {
+        let txtContent = currentLang === 'ar' ? "--- سجل طلاب ISDM ---\n\n" : "--- ISDM Student Directory ---\n\n";
+        
+        // Sort students by grade then name
+        const sorted = [...students].sort((a,b) => a.grade.localeCompare(b.grade));
+
+        sorted.forEach((s, i) => {
+            const tg = getTranslatedGrade(s.grade);
+            const line = currentLang === 'ar' 
+                ? `${i + 1}. الاسم: ${s.name}  |  المرحلة: ${tg}  |  الغيابات: ${s.absents}`
+                : `${i + 1}. Name: ${s.name}  |  Grade: ${tg}  |  Absents: ${s.absents}`;
+            txtContent += line + "\n";
+        });
+        
+        const blob = new Blob([txtContent], { type: "text/plain;charset=utf-8" });
+        triggerDownload(blob, filename);
     }
 });
